@@ -13,6 +13,11 @@ func (fs *File) Encrypt() error {
 		return nil
 	}
 
+	if !fs.HasEncryptableContent() {
+		log.Printf("Skipping file (no encryptable content): %s\n", fs.tree.FilePath)
+		return nil
+	}
+
 	dataKey, errs := fs.tree.GenerateDataKey()
 	if len(errs) > 0 {
 		return fmt.Errorf("Could not generate data key: %s", errs)

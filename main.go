@@ -18,7 +18,7 @@ var (
 
 func main() {
 	app := &cli.App{
-		Version: "0.0.1",
+		Version: "0.0.2",
 		Name:    "sops-secret-scanner",
 		Usage:   "sops-secret-scanner is a SOPS utility which will scan a directory for secret files and encrypt/decrypt them based on the closest .sops.yaml configuration",
 		Flags: []cli.Flag{
