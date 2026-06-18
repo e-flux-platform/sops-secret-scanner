@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	sops "github.com/getsops/sops/v3"
@@ -77,6 +78,54 @@ func Load(filePath string) (*File, error) {
 	fs.tree.FilePath = filePath
 
 	return &fs, nil
+}
+
+// HasEncryptableContent reports whether the tree contains any key that sops
+// would actually encrypt under the file's encrypted_regex / encrypted_suffix
+// rules. Returns true when no positive inclusion rule is configured, which
+// preserves the existing default of encrypting everything.
+func (fs *File) HasEncryptableContent() bool {
+	encRegex := fs.tree.Metadata.EncryptedRegex
+	encSuffix := fs.tree.Metadata.EncryptedSuffix
+
+	if encRegex == "" && encSuffix == "" {
+		return true
+	}
+
+	var re *regexp.Regexp
+	if encRegex != "" {
+		compiled, err := regexp.Compile(encRegex)
+		if err != nil {
+			return true
+		}
+		re = compiled
+	}
+
+	for _, branch := range fs.tree.Branches {
+		if branchHasMatchingKey(branch, re, encSuffix) {
+			return true
+		}
+	}
+	return false
+}
+
+func branchHasMatchingKey(branch sops.TreeBranch, re *regexp.Regexp, suffix string) bool {
+	for _, item := range branch {
+		if key, ok := item.Key.(string); ok {
+			if re != nil && re.MatchString(key) {
+				return true
+			}
+			if suffix != "" && strings.HasSuffix(key, suffix) {
+				return true
+			}
+		}
+		if sub, ok := item.Value.(sops.TreeBranch); ok {
+			if branchHasMatchingKey(sub, re, suffix) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // IdentifySecretFiles returns a list of all files in the given directory that
