@@ -119,8 +119,22 @@ func branchHasMatchingKey(branch sops.TreeBranch, re *regexp.Regexp, suffix stri
 				return true
 			}
 		}
-		if sub, ok := item.Value.(sops.TreeBranch); ok {
-			if branchHasMatchingKey(sub, re, suffix) {
+		if valueHasMatchingKey(item.Value, re, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
+// valueHasMatchingKey descends into nested maps and lists, since sops encrypts
+// matching keys wherever they sit, including inside list items.
+func valueHasMatchingKey(value interface{}, re *regexp.Regexp, suffix string) bool {
+	switch v := value.(type) {
+	case sops.TreeBranch:
+		return branchHasMatchingKey(v, re, suffix)
+	case []interface{}:
+		for _, el := range v {
+			if valueHasMatchingKey(el, re, suffix) {
 				return true
 			}
 		}
